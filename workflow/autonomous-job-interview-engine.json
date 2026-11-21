@@ -1,0 +1,818 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [-800, 16],
+      "id": "34ac4e15-bf5a-42f5-af00-90acc264b518",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "jaN6Yv6swEpldFk1",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an intelligent interview scheduling assistant. Analyze the email below and determine if it is an interview invitation, assessment deadline, or job selection confirmation.\nCurrent Date & Time: {{ $now }} (Time Zone: Asia/Dhaka, +06:00)\n\nReturn ONLY a valid JSON object (no markdown, no ```json tags) with these exact keys:\n{\n  \"is_interview\": \"YES\" or \"NO\",\n  \"company\": \"Company name (e.g. GOOGLE)\",\n  \"role\": \"Job role or position (e.g. Software Engineer)\",\n  \"event_title\": \"Short clear title like 'Technical Interview - Company Name'\",\n  \"interview_type\": \"Online / Onsite / Assessment / HR Call\",\n  \"start_time\": \"ISO 8601 format with +06:00 offset, e.g., 2026-11-25T15:00:00+06:00 (if only a deadline date is given, set to 10:00:00+06:00 on that date)\",\n  \"end_time\": \"ISO 8601 format (default 1 hour after start_time if duration is not mentioned)\",\n  \"location_or_link\": \"Meeting link, address, or 'Not specified'\",\n  \"summary\": \"2 concise bullet points summarizing key details and preparation notes\"\n}\n\nSubject: {{ $json.Subject }}\nBody: {{ $json.snippet }}",
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [-384, 0],
+      "id": "0062f68b-d3eb-4b44-a0e1-17697fdb841f",
+      "name": "Basic LLM Chain",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI Career Assistant and Job Application Writer for Jubayer Bin Jaman (Full-Stack & Frontend Software Engineer specializing in React.js, Next.js, TypeScript, JavaScript, Node.js, Express.js, MongoDB, and AI/n8n Workflow Automation).\n\nAnalyze the LinkedIn job alert email below and extract any job postings that match the candidate's profile.\n\nCandidate Profile:\n- Core Stack: React.js, Next.js, TypeScript, JavaScript, Python, Node.js, Express.js, SQL, PostgreSQL, MongoDB (MERN Stack), Git/GitHub, Postman, DSA, Problem Solving, REST APIs, n8n & LLM Workflow Automation.\n- Experience & Projects: Built production web apps (including e-commerce/Shopify shipping protection features during Software Developer Internship at DevsNest OPC), AI-powered n8n automation pipelines, and strong algorithmic problem-solving background.\n- Target Roles: Frontend Developer, Web Developer, Backend Developer, Full-Stack Developer, React/Next.js/JavaScript Developer, Software Engineer (Junior/Intern/Associate/Fresher), Forward Deployed Engineer.\n- Preferred Locations: Bangladesh (Dhaka/Onsite/Hybrid)\n- Exclude: Senior/Mid/Lead roles requiring 4+ years of experience, or unrelated stacks (PHP/Laravel-only, .NET-only, Java/Spring-only, non-tech roles).\n\nReturn ONLY a valid JSON object (no markdown, no ```json tags) with this exact schema:\n{\n  \"has_matching_jobs\": \"YES\" or \"NO\",\n  \"matched_jobs\": [\n    {\n      \"job_title\": \"Exact job title\",\n      \"company\": \"Company name\",\n      \"location\": \"Location or Remote\",\n      \"match_score\": 85,\n      \"matched_skills\": \"Comma-separated skills e.g. React.js, Next.js, TypeScript\",\n      \"apply_link\": \"Direct LinkedIn job URL from the email or 'Not in snippet'\",\n      \"recruiter_email\": \"Application/HR email address if mentioned in the text, otherwise empty string ''\",\n      \"draft_subject\": \"Application for [Job Title] - Jubayer Bin Jaman\",\n      \"draft_body\": \"A concise, tailored, plain-text cold application email (120-150 words) highlighting relevant MERN/React/Next.js/AI automation skills for this specific role and company. End with a polite call to action and sign off as Jubayer Bin Jaman (include placeholders [Portfolio Link] and [Phone Number]).\"\n    }\n  ]\n}\n\nRules:\n- Only include jobs with match_score >= 60.\n- If no jobs match, return {\"has_matching_jobs\": \"NO\", \"matched_jobs\": []}.\n- Keep draft_body strictly plain text (no markdown bold/bullets).\n\nSubject: {{ $('Gmail Trigger').item.json.Subject }}\nEmail Content:\n{{ $('Gmail Trigger').item.json.snippet }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [-432, -176],
+      "id": "34de20cf-25f6-4e55-a4a4-4cbd29fa1ae2",
+      "name": "LinkedIn Job Matcher"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9e4480d6-7cd7-40b4-91d7-d2e50e73889b",
+              "leftValue": "={{ $json['Job Title'] || '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [256, -272],
+      "id": "615859dd-424f-4e67-bc4b-38c16146432f",
+      "name": "Is New Job?"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=★ **New Job Match & Email Draft Ready!**\n\n**Role:** {{ $('Matched Jobs').item.json.job_title }}\n**Company:** {{ $('Matched Jobs').item.json.company }}\n**Location:** {{ $('Matched Jobs').item.json.location }}\n**Match Score:** {{ $('Matched Jobs').item.json.match_score }}%\n**Skills:** {{ $('Matched Jobs').item.json.matched_skills }}\n\n• **Gmail Draft:** Saved in Drafts for review & edit\n• **To:** {{ $('Matched Jobs').item.json.recruiter_email || 'Add email in Draft' }}\n• **Job Link:** {{ $('Matched Jobs').item.json.apply_link }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [624, 16],
+      "id": "edbcd04e-62bc-4bae-8c33-125c6f9e9a58",
+      "name": "Discord",
+      "webhookId": "7ca211bf-713b-4e13-9543-ec4eaa95269b",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "ciKwzvpt6ALAq9Kk",
+          "name": "Discord Webhook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.text || $input.first().json.output || \"\";\nconst cleanJson = rawText.replace(/```json|```/gi, \"\").trim();\n\nlet parsed;\ntry {\n  parsed = JSON.parse(cleanJson);\n} catch (err) {\n  const match = cleanJson.match(/\\{[\\s\\S]*\\}/);\n  if (!match) {\n    return [{ json: { has_matching_jobs: \"NO\" } }];\n  }\n  parsed = JSON.parse(match[0]);\n}\n\nconst jobs = Array.isArray(parsed.matched_jobs) ? parsed.matched_jobs : [];\n\nif (parsed.has_matching_jobs !== \"YES\" || jobs.length === 0) {\n  return [{ json: { has_matching_jobs: \"NO\" } }];\n}\n\nconst today = new Date().toISOString().split(\"T\")[0];\n\nreturn jobs.map((job) => ({\n  json: {\n    has_matching_jobs: \"YES\",\n    date_added: today,\n    job_title: job.job_title || \"Not specified\",\n    company: job.company || \"Not specified\",\n    location: job.location || \"Not specified\",\n    match_score: job.match_score || 75,\n    matched_skills: Array.isArray(job.matched_skills)\n      ? job.matched_skills.join(\", \")\n      : (job.matched_skills || \"\"),\n    apply_link: job.apply_link || \"Not in snippet\",\n    recruiter_email: (job.recruiter_email || \"\").trim(),\n    draft_status: job.recruiter_email ? \"Draft Created\" : \"No Email Found\",\n    draft_subject: job.draft_subject || `Application for ${job.job_title || \"Role\"} - Jubayer Bin Jaman`,\n    draft_body: job.draft_body || \"\"\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-128, -240],
+      "id": "2a5ec848-9f76-4a62-842c-f6ed1460a9d9",
+      "name": "Matched Jobs"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "505da1ad-60c5-4348-9576-8b49b6fbdaf5",
+              "leftValue": "={{ ($json.From || '').toLowerCase() }}",
+              "rightValue": "jobalerts-noreply@linkedin.com",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "2dc4742b-295b-480d-8aa8-e1fa785dadcc",
+              "leftValue": "={{ ($json.From || '').toLowerCase() }}",
+              "rightValue": "jobs-noreply@linkedin.com",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [-624, -48],
+      "id": "a22958c8-5b3e-438f-860d-326d235a598c",
+      "name": "LinkedIn Job Alert?"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [-560, 224],
+      "id": "d8e035b6-5a4c-41c8-9b68-9d997453e456",
+      "name": "Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "NsCCgidbSQo2901t",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.text || $input.first().json.output || \"\";\nconst cleanJson = rawText.replace(/```json|```/gi, \"\").trim();\n\nlet parsed;\ntry {\n  parsed = JSON.parse(cleanJson);\n} catch (err) {\n  const match = cleanJson.match(/\\{[\\s\\S]*\\}/);\n  if (!match) {\n    throw new Error(\"Could not parse valid JSON from Gemini output: \" + cleanJson);\n  }\n  parsed = JSON.parse(match[0]);\n}\n\nconst eventTitle = (parsed.event_title || \"Interview\").trim();\nconst titleParts = eventTitle.split(\" - \");\nconst summaryText = String(parsed.summary || \"\").trim();\nconst roleMatch = summaryText.match(/for\\s+(.*?)\\s+role/i);\n\nconst company =\n  (parsed.company && String(parsed.company).trim()) ||\n  (titleParts.length > 1 ? titleParts.slice(1).join(\" - \").trim() : \"Not specified\");\n\nconst role =\n  (parsed.role && String(parsed.role).trim()) ||\n  (roleMatch ? roleMatch[1].trim() : \"Not specified\");\n\n// --- Default Time Fallback Logic (Asia/Dhaka +06:00) ---\nconst TIMEZONE_OFFSET = \"+06:00\";\n\nfunction formatOffsetISO(dateObj, offset = TIMEZONE_OFFSET) {\n  const localTime = new Date(dateObj.getTime() + 6 * 60 * 60 * 1000);\n  const yyyy = localTime.getUTCFullYear();\n  const mm = String(localTime.getUTCMonth() + 1).padStart(2, \"0\");\n  const dd = String(localTime.getUTCDate()).padStart(2, \"0\");\n  const hh = String(localTime.getUTCHours()).padStart(2, \"0\");\n  const min = String(localTime.getUTCMinutes()).padStart(2, \"0\");\n  const ss = String(localTime.getUTCSeconds()).padStart(2, \"0\");\n  return `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}${offset}`;\n}\n\nconst rawStart = String(parsed.start_time || \"\").trim();\nconst rawEnd = String(parsed.end_time || \"\").trim();\n\nconst isInvalidOrMissing = (val) =>\n  !val ||\n  [\"not specified\", \"n/a\", \"na\", \"tbd\", \"none\", \"null\", \"undefined\"].includes(val.toLowerCase()) ||\n  Number.isNaN(new Date(val).getTime());\n\nlet startDateObj;\nlet isTimeDefaulted = false;\n\nif (isInvalidOrMissing(rawStart)) {\n  // Default: tomorrow at 06:00 AM (+06:00)\n  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);\n  const dhakaTomorrow = new Date(tomorrow.getTime() + 6 * 60 * 60 * 1000);\n  const yyyy = dhakaTomorrow.getUTCFullYear();\n  const mm = String(dhakaTomorrow.getUTCMonth() + 1).padStart(2, \"0\");\n  const dd = String(dhakaTomorrow.getUTCDate()).padStart(2, \"0\");\n  startDateObj = new Date(`${yyyy}-${mm}-${dd}T06:00:00${TIMEZONE_OFFSET}`);\n  isTimeDefaulted = true;\n} else {\n  startDateObj = new Date(rawStart);\n}\n\nlet endDateObj;\nif (!isInvalidOrMissing(rawEnd) && new Date(rawEnd) > startDateObj) {\n  endDateObj = new Date(rawEnd);\n} else {\n  // Default duration: 30 minutes after start time\n  endDateObj = new Date(startDateObj.getTime() + 30 * 60 * 1000);\n}\n\nconst finalStartTime = formatOffsetISO(startDateObj);\nconst finalEndTime = formatOffsetISO(endDateObj);\nconst finalEventTitle = isTimeDefaulted ? `[Time TBD] ${eventTitle}` : eventTitle;\n\nreturn [\n  {\n    json: {\n      ...parsed,\n      company,\n      role,\n      event_title: finalEventTitle,\n      start_time: finalStartTime,\n      end_time: finalEndTime,\n      is_time_defaulted: isTimeDefaulted,\n      summary: summaryText\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-368, 240],
+      "id": "ed36d2ea-a3fc-47c3-b1f5-d3216b8bb5b0",
+      "name": "Interviews"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6d09b563-c834-47c1-87d4-c89acd21dbbe",
+              "leftValue": "={{ $json.has_matching_jobs }}",
+              "rightValue": "YES",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [-48, 0],
+      "id": "c969c45c-a29a-4057-a45a-4876c86b9694",
+      "name": "Check"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "<YOUR_GOOGLE_SHEET_ID>",
+          "mode": "list",
+          "cachedResultName": "Interview Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/<YOUR_GOOGLE_SHEET_ID>/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 756893049,
+          "mode": "list",
+          "cachedResultName": "Matched Jobs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kUSEj8AJC6XKGLFxPeU4AN1xxIqvvcVxpPWNhbSwppg/edit#gid=756893049"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Job Title",
+              "lookupValue": "={{ $json.job_title }}"
+            },
+            {
+              "lookupColumn": "Company",
+              "lookupValue": "={{ $json.company }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [112, -144],
+      "id": "64ed34ac-c393-40b9-b03c-acc3c1f1b35e",
+      "name": "Matched?",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "3i8faF83NRTNBk9T",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<YOUR_GOOGLE_SHEET_ID>",
+          "mode": "list",
+          "cachedResultName": "Interview Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/<YOUR_GOOGLE_SHEET_ID>/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 756893049,
+          "mode": "list",
+          "cachedResultName": "Matched Jobs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kUSEj8AJC6XKGLFxPeU4AN1xxIqvvcVxpPWNhbSwppg/edit#gid=756893049"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date Added": "={{ $('Matched Jobs').item.json.date_added }}",
+            "Job Title": "={{ $('Matched Jobs').item.json.job_title }}",
+            "Company": "={{ $('Matched Jobs').item.json.company }}",
+            "Location": "={{ $('Matched Jobs').item.json.location }}",
+            "Match Score": "={{ $('Matched Jobs').item.json.match_score }}",
+            "Matched Skills": "={{ $('Matched Jobs').item.json.matched_skills }}",
+            "Apply Link": "={{ $('Matched Jobs').item.json.apply_link }}",
+            "Recruiter Email": "={{ $('Matched Jobs').item.json.recruiter_email }}",
+            "Draft Status": "={{ $('Matched Jobs').item.json.draft_status }}",
+            "Application Status": "To Review"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date Added",
+              "displayName": "Date Added",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Job Title",
+              "displayName": "Job Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Match Score",
+              "displayName": "Match Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Matched Skills",
+              "displayName": "Matched Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Apply Link",
+              "displayName": "Apply Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Recruiter Email",
+              "displayName": "Recruiter Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Draft Status",
+              "displayName": "Draft Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Application Status",
+              "displayName": "Application Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [304, -32],
+      "id": "e3126646-1897-422d-97ee-4f4e2a02be3c",
+      "name": "New Job",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "3i8faF83NRTNBk9T",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $('Matched Jobs').item.json.draft_subject }}",
+        "message": "={{ $('Matched Jobs').item.json.draft_body }}",
+        "options": {
+          "sendTo": "={{ $('Matched Jobs').item.json.recruiter_email }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [464, -112],
+      "id": "5ce09803-5f32-4bb8-859a-9ace9d08f1b6",
+      "name": "Draft Mail",
+      "webhookId": "396d4534-3947-44e3-9064-ed47ef64cb0c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "jaN6Yv6swEpldFk1",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "<YOUR_TELEGRAM_CHAT_ID>",
+        "text": "=★ New Interview Scheduled!\n\n• Event: {{ $('Interviews').item.json.event_title }}\n• Company: {{ $('Interviews').item.json.company }}\n• Role: {{ $('Interviews').item.json.role }}\n• Type: {{ $('Interviews').item.json.interview_type }}\n• Start: {{new Date( $('Interviews').item.json.start_time).toLocaleString('en-US', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short'}) }}\n• Link: {{ $('Interviews').item.json.location_or_link }}\n\n✓ Summary:\n\n{{ $('Interviews').item.json.summary }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [416, 144],
+      "id": "f4ab3111-2905-4210-a694-4b785e27078a",
+      "name": "Telegram",
+      "webhookId": "6fa0da0f-7574-4940-a282-c05d28c7b529",
+      "credentials": {
+        "telegramApi": {
+          "id": "iVlUU1DXY5JSAyzu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9b11d2c1-e690-471c-8d9d-3f3dd35b0ee6",
+              "leftValue": "={{ $json.is_interview }}",
+              "rightValue": "YES",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [-144, 208],
+      "id": "776773fa-3d7f-424e-814f-dd08ce966af8",
+      "name": "New?"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "<YOUR_GOOGLE_SHEET_ID>",
+          "mode": "list",
+          "cachedResultName": "Interview Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/<YOUR_GOOGLE_SHEET_ID>/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Interviews",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kUSEj8AJC6XKGLFxPeU4AN1xxIqvvcVxpPWNhbSwppg/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Meeting Link": "={{ $('Interviews').item.json.location_or_link }}",
+            "Interview Date & Time": "={{new Date( $('Interviews').item.json.start_time).toLocaleString('en-US', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short'}) }}",
+            "Interview Type": "={{ $json.interview_type }}",
+            "Status": "Pending",
+            "Company Name": "={{ $json.company }}",
+            "Role": "={{ $json.role }}",
+            "Title": "={{ $('Interviews').item.json.event_title }}",
+            "Summary": "={{ $('Interviews').item.json.summary }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Company Name",
+              "displayName": "Company Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Role",
+              "displayName": "Role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Interview Date & Time",
+              "displayName": "Interview Date & Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Meeting Link",
+              "displayName": "Meeting Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Interview Type",
+              "displayName": "Interview Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [80, 112],
+      "id": "2907eb24-3c0a-4c9c-b97a-9eab9acc4b97",
+      "name": "Schedule",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "3i8faF83NRTNBk9T",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "<YOUR_GOOGLE_MAIL_ID>",
+          "mode": "list",
+          "cachedResultName": "<YOUR_GOOGLE_MAIL_ID>"
+        },
+        "start": "={{ $('Interviews').item.json.start_time }}",
+        "end": "={{ $('Interviews').item.json.end_time }}",
+        "additionalFields": {
+          "description": "={{ $('Interviews').item.json.summary }}",
+          "location": "={{ $('Interviews').item.json.location_or_link }}",
+          "summary": "={{ $('Interviews').item.json.event_title }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [240, 208],
+      "id": "152df15f-86b2-44d1-b128-ff4c6d1746b7",
+      "name": "Event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "jsi9zMNz7RgytTOa",
+          "name": "Google Calendar account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn Job Alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Interviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn Job Matcher": {
+      "main": [
+        [
+          {
+            "node": "Matched Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is New Job?": {
+      "main": [
+        [
+          {
+            "node": "New Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Matched Jobs": {
+      "main": [
+        [
+          {
+            "node": "Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn Job Alert?": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn Job Matcher",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "LinkedIn Job Matcher",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interviews": {
+      "main": [
+        [
+          {
+            "node": "New?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check": {
+      "main": [
+        [
+          {
+            "node": "Matched?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Matched?": {
+      "main": [
+        [
+          {
+            "node": "Is New Job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Job": {
+      "main": [
+        [
+          {
+            "node": "Draft Mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Mail": {
+      "main": [
+        [
+          {
+            "node": "Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New?": {
+      "main": [
+        [
+          {
+            "node": "Schedule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f653d005-3390-48a0-a422-dee453db09d6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9a6fa3727ce654dd8572b252c794998130122b70965b31ffcacc1433d85afc15"
+  },
+  "nodeGroups": [],
+  "id": "iVp0WWypoplrA88U",
+  "tags": []
+}
